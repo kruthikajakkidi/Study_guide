@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <title>AI Study Planner</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            margin: 0;
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            padding: 40px;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            width: 500px;
+            max-width: 100%;
+            text-align: center;
+        }
+
+        h2 {
+            color: #4a1d96;
+            margin-bottom: 30px;
+            font-size: 28px;
+        }
+
+        label {
+            display: block;
+            text-align: left;
+            color: #4a5568;
+            font-weight: 600;
+            margin-top: 15px;
+        }
+
+        input,
+        select {
+            width: 100%;
+            padding: 10px;
+            margin-top: 5px;
+            margin-bottom: 15px;
+            border-radius: 8px;
+            border: 2px solid #e2e8f0;
+            font-size: 16px;
+            transition: border-color 0.3s;
+            box-sizing: border-box;
+        }
+
+        input:focus,
+        select:focus {
+            outline: none;
+            border-color: #9f7aea;
+        }
+
+        button {
+            background: linear-gradient(135deg, #9f7aea 0%, #6b46c1 100%);
+            color: white;
+            border: none;
+            padding: 14px;
+            width: 100%;
+            border-radius: 10px;
+            font-size: 18px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+            margin-top: 20px;
+        }
+
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 25px rgba(107, 70, 193, 0.4);
+        }
+
+        button:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        #message {
+            margin-top: 20px;
+            padding: 10px;
+            border-radius: 8px;
+            font-weight: 500;
+        }
+
+        .success {
+            background-color: #c6f6d5;
+            color: #22543d;
+        }
+
+        .error {
+            background-color: #fed7d7;
+            color: #742a2a;
+        }
+
+        #result {
+            margin-top: 25px;
+            padding: 20px;
+            background: #faf5ff;
+            border-radius: 12px;
+            text-align: left;
+            white-space: pre-wrap;
+            border: 2px solid #e9d8fd;
+            max-height: 400px;
+            overflow-y: auto;
+        }
+
+        .loading {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #9f7aea;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin-right: 10px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .button-content {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <h2>📚 AI Study Planner</h2>
+
+        <form id="studyForm">
+            <label>Topic</label>
+            <input type="text" id="topic" placeholder="e.g., Binary Trees, React, Python" required>
+
+            <label>Format</label>
+            <select id="format">
+                <option value="paragraph">📝 Paragraph</option>
+                <option value="bullet points">• Bullet Points</option>
+                <option value="flowchart">🔄 Flowchart</option>
+                <option value="outlines">📋 Outlines</option>
+            </select>
+
+            <label>Level</label>
+            <select id="level">
+                <option value="basic">🌱 Basic</option>
+                <option value="medium">📊 Medium</option>
+                <option value="advance">🚀 Advanced</option>
+            </select>
+
+            <button type="submit" id="submitBtn">
+                <span class="button-content">
+                    <span>✨ Create Study Plan</span>
+                </span>
+            </button>
+        </form>
+
+        <div id="message"></div>
+        <div id="result"></div>
+    </div>
+
+    <script>
+        const form = document.getElementById("studyForm");
+        const submitBtn = document.getElementById("submitBtn");
+        const messageDiv = document.getElementById("message");
+        const resultDiv = document.getElementById("result");
+
+        form.addEventListener("submit", async function (e) {
+            e.preventDefault();
+
+            const topic = document.getElementById("topic").value;
+            const format = document.getElementById("format").value;
+            const level = document.getElementById("level").value;
+
+            // Validate inputs
+            if (!topic.trim()) {
+                showMessage("Please enter a topic", "error");
+                return;
+            }
+
+            // Show loading state
+            submitBtn.disabled = true;
+            submitBtn.innerHTML = `
+                <span class="button-content">
+                    <span class="loading"></span>
+                    <span>Generating...</span>
+                </span>
+            `;
+            messageDiv.innerHTML = "";
+            resultDiv.innerHTML = "";
+
+            const data = {
+                topic: topic,
+                format: format,
+                level: level
+            };
+
+            try {
+                const response = await fetch("http://localhost:4000/study-api/plans", {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify(data)
+                });
+
+                const result = await response.json();
+
+                if (response.ok) {
+                    showMessage(result.message, "success");
+                    resultDiv.innerHTML = formatPlanOutput(result.plan);
+                } else {
+                    showMessage(result.message || "Error generating plan", "error");
+                }
+
+            } catch (err) {
+                console.error("Error:", err);
+                showMessage("❌ Error connecting to server. Make sure the server is running on port 4000.", "error");
+            } finally {
+                // Reset button
+                submitBtn.disabled = false;
+                submitBtn.innerHTML = `
+                    <span class="button-content">
+                        <span>✨ Create Study Plan</span>
+                    </span>
+                `;
+            }
+        });
+
+        function showMessage(text, type) {
+            messageDiv.innerHTML = text;
+            messageDiv.className = type;
+        }
+
+        function formatPlanOutput(plan) {
+            // Simple formatting - you can enhance this based on the format type
+            return plan.replace(/\n/g, '<br>').replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+        }
+    </script>
+</body>
+</html>
